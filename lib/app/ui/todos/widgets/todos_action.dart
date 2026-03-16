@@ -36,6 +36,16 @@ class TodosAction extends StatefulWidget {
   State<TodosAction> createState() => _TodosActionState();
 }
 
+final List<String> _titleSuggestions = [
+  'Entegrus',
+  'Enbridge',
+  'Triangle Mastercard',
+  'Walmart Mastercard',
+  'AMEX',
+  'MBNA',
+  // add more here
+];
+
 class _TodosActionState extends State<TodosAction>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
@@ -96,6 +106,8 @@ class _TodosActionState extends State<TodosAction>
     });
   }
 
+  late final FocusNode _titleFocusNode;
+
   void _initializeControllers() {
     _categoryController = TextEditingController();
     _titleController = TextEditingController();
@@ -105,6 +117,8 @@ class _TodosActionState extends State<TodosAction>
     _categoryFocusNode = FocusNode();
     _tagsFocusNode = FocusNode();
     _scrollController = ScrollController();
+    _titleFocusNode = FocusNode();
+    _titleFocusNode.dispose();
   }
 
   void _initializeEditMode() {
@@ -152,10 +166,15 @@ class _TodosActionState extends State<TodosAction>
         );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _animationController.forward();
-      }
-    });
+  if (mounted) {
+    _animationController.forward();
+    if (!widget.edit) {
+      Future.delayed(const Duration(milliseconds: 100), () {
+        if (mounted) _titleFocusNode.requestFocus();
+      });
+    }
+  }
+});
   }
 
   void _setupListeners() {
@@ -755,23 +774,85 @@ class _TodosActionState extends State<TodosAction>
       children: [
         _buildSectionHeader(context, 'details'.tr, IconsaxPlusBold.note_text),
         SizedBox(height: padding),
-        MyTextForm(
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          controller: _titleController,
-          labelText: 'enterTodoName'.tr,
-          type: TextInputType.multiline,
-          icon: Icon(IconsaxPlusLinear.edit, color: colorScheme.primary),
-          onChanged: (value) => _editingController.title.value = value,
-          autofocus: !widget.edit,
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return 'validateName'.tr;
-            }
-            return null;
-          },
-          maxLine: null,
+        RawAutocomplete<String>(
+  textEditingController: _titleController,
+  focusNode: _titleFocusNode,
+  optionsBuilder: (TextEditingValue textEditingValue) {
+    if (textEditingValue.text.isEmpty) return const Iterable<String>.empty();
+    return _titleSuggestions.where(
+      (option) => option.toLowerCase().contains(
+        textEditingValue.text.toLowerCase(),
+      ),
+    );
+  },
+  onSelected: (String selection) {
+    _titleController.text = selection;
+    _editingController.title.value = selection;
+  },
+  fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return MyTextForm(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      controller: controller,
+      focusNode: focusNode,
+      labelText: 'enterTodoName'.tr,
+      type: TextInputType.multiline,
+      icon: Icon(IconsaxPlusLinear.edit, color: colorScheme.primary),
+      onChanged: (value) => _editingController.title.value = value,
+      autofocus: false,
+      validator: (value) {
+        if (value == null || value.trim().isEmpty) {
+          return 'validateName'.tr;
+        }
+        return null;
+      },
+      maxLine: null,
+    );
+  },
+  optionsViewBuilder: (context, onSelected, options) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppConstants.spacingXS),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Material(
+          borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
+          elevation: AppConstants.elevationHigh,
+          shadowColor: colorScheme.shadow.withValues(alpha: 0.2),
+          color: colorScheme.surfaceContainerHigh,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 250),
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppConstants.spacingXS,
+              ),
+              shrinkWrap: true,
+              itemCount: options.length,
+              itemBuilder: (context, index) {
+                final option = options.elementAt(index);
+                return InkWell(
+                  onTap: () => onSelected(option),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.spacingL,
+                      vertical: AppConstants.spacingM,
+                    ),
+                    child: Text(
+                      option,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
+      ),
+    );
+  },
+),
         SizedBox(height: padding * 1.5),
         MyTextForm(
           elevation: 0,
