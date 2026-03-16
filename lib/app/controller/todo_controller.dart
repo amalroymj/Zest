@@ -124,6 +124,8 @@ class TodoController extends GetxController {
     _restoreSelectedTodos(preservedSelectedIds);
   }
 
+  Future<void> refreshTodos() => _loadTasksAndTodos();
+
   void _restoreSelectedTodos(Set<int> preservedIds) {
     if (preservedIds.isEmpty) {
       doMultiSelectionTodoClear();

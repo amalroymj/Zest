@@ -118,7 +118,7 @@ class _TodosActionState extends State<TodosAction>
     _tagsFocusNode = FocusNode();
     _scrollController = ScrollController();
     _titleFocusNode = FocusNode();
-    _titleFocusNode.dispose();
+    //_titleFocusNode.dispose();
   }
 
   void _initializeEditMode() {
