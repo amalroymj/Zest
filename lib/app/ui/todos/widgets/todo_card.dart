@@ -156,6 +156,10 @@ class _TodoCardState extends State<TodoCard>
                     ? AppConstants.elevationMedium
                     : AppConstants.elevationLow,
                 margin: EdgeInsets.zero,
+                color: widget.todo.task.value != null
+                    ? Color(widget.todo.task.value!.taskColor)
+                        .withValues(alpha: 0.15)
+                    : null,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
                     isSelected
@@ -193,8 +197,11 @@ class _TodoCardState extends State<TodoCard>
                                   _buildTodoDescription(colorScheme),
                                   _buildCategoryInfo(),
                                   _buildCreatedTime(colorScheme),
-                                  _buildCompletionTime(colorScheme),
                                   _buildTagsAndPriority(),
+                                  // Days left badge — always last
+                                  if (widget.todo.todoCompletedTime != null &&
+                                      widget.todo.status == TodoStatus.active)
+                                    _buildDaysLeftBadge(colorScheme),
                                 ],
                               ),
                             ),
@@ -352,7 +359,7 @@ class _TodoCardState extends State<TodoCard>
     return Text(
       widget.todo.name,
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontSize: ResponsiveUtils.getResponsiveFontSize(context, 15),
+        fontSize: ResponsiveUtils.getResponsiveFontSize(context, 18),
         fontWeight: FontWeight.w600,
         color: isCancelled
             ? colorScheme.error.withValues(alpha: 0.6)
@@ -382,10 +389,11 @@ class _TodoCardState extends State<TodoCard>
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            widget.todo.description,
+            '\$${widget.todo.description}',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 13),
-              color: colorScheme.onSurfaceVariant,
+              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 18),
+              color: colorScheme.onSurface,
+              fontWeight: FontWeight.bold,
               decoration: widget.todo.status == TodoStatus.done
                   ? TextDecoration.lineThrough
                   : null,
@@ -440,7 +448,7 @@ class _TodoCardState extends State<TodoCard>
           color: categoryColor.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: categoryColor.withValues(alpha: 0.35),
+            color: categoryColor.withValues(alpha: 0.95),
             width: AppConstants.borderWidthThin,
           ),
         ),
@@ -490,56 +498,20 @@ class _TodoCardState extends State<TodoCard>
       padding: const EdgeInsets.only(top: 3),
       child: Row(
         children: [
-          Icon(
-            IconsaxPlusLinear.clock_1,
-            size: 11,
-            color: colorScheme.onSurfaceVariant,
-          ),
           const SizedBox(width: 3),
-          Text(
-            '${'created'.tr}: ${_formatCompletionTime(widget.todo.createdTime)}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 10),
-            ),
-          ),
         ],
       ),
     );
   }
 
   Widget _buildCompletionTime(ColorScheme colorScheme) {
-    if (widget.todo.todoCompletedTime == null || widget.calendar) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
-      child: Row(
-        children: [
-          Icon(
-            IconsaxPlusLinear.calendar_1,
-            size: 11,
-            color: colorScheme.primary,
-          ),
-          const SizedBox(width: 3),
-          Text(
-            _formatCompletionTime(widget.todo.todoCompletedTime!),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colorScheme.primary,
-              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 11),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+    return const SizedBox.shrink();
   }
 
   String _formatCompletionTime(DateTime time) {
     return timeformat.value == '12'
-        ? DateFormat.yMMMEd(locale.languageCode).add_jm().format(time)
-        : DateFormat.yMMMEd(locale.languageCode).add_Hm().format(time);
+        ? DateFormat.yMMMEd(locale.languageCode).format(time)
+        : DateFormat.yMMMEd(locale.languageCode).format(time);
   }
 
   Widget _buildTagsAndPriority() {
@@ -588,6 +560,60 @@ class _TodoCardState extends State<TodoCard>
     );
   }
 
+  Widget _buildDaysLeftBadge(ColorScheme colorScheme) {
+    final due = widget.todo.todoCompletedTime!;
+    final today = DateTime.now();
+    final daysLeft = due
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+
+    final Color badgeColor;
+    if (daysLeft < 3) {
+      badgeColor = Colors.red;
+    } else if (daysLeft <= 7) {
+      badgeColor = Colors.amber;
+    } else {
+      badgeColor = Colors.green;
+    }
+
+    final String label;
+    if (daysLeft < 0) {
+      label = '${daysLeft.abs()} days overdue';
+    } else if (daysLeft == 0) {
+      label = 'Due today!';
+    } else if (daysLeft == 1) {
+      label = '1 day left';
+    } else {
+      label = '$daysLeft days left to due date';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: badgeColor.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(
+              color: badgeColor.withValues(alpha: 0.7),
+              width: AppConstants.borderWidthThin,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 11),
+              fontWeight: FontWeight.w600,
+              color: badgeColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAdditionalInfo(ColorScheme colorScheme) {
     return Padding(
       padding: const EdgeInsets.only(left: AppConstants.spacingXS + 2),
@@ -597,7 +623,51 @@ class _TodoCardState extends State<TodoCard>
         children: [
           if (widget.todo.fix) _buildFixedIcon(colorScheme),
           if (widget.calendar) _buildCalendarTime(colorScheme),
+          if (widget.todo.todoCompletedTime != null && !widget.calendar)
+            _buildDueDateBadge(colorScheme),
           _buildTrailingText(colorScheme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDueDateBadge(ColorScheme colorScheme) {
+    final date = widget.todo.todoCompletedTime!;
+    final day = DateFormat('dd').format(date);
+    final month = DateFormat('MMM').format(date).toUpperCase();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: 0.3),
+          width: AppConstants.borderWidthThin,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            day,
+            style: TextStyle(
+              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 20),
+              fontWeight: FontWeight.w800,
+              color: colorScheme.onPrimaryContainer,
+              height: 1.0,
+            ),
+          ),
+          Text(
+            month,
+            style: TextStyle(
+              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 10),
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
+              letterSpacing: 0.5,
+            ),
+          ),
         ],
       ),
     );
