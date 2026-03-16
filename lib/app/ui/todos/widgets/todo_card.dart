@@ -560,59 +560,92 @@ class _TodoCardState extends State<TodoCard>
     );
   }
 
-  Widget _buildDaysLeftBadge(ColorScheme colorScheme) {
-    final due = widget.todo.todoCompletedTime!;
-    final today = DateTime.now();
-    final daysLeft = due
-        .difference(DateTime(today.year, today.month, today.day))
-        .inDays;
+  
 
-    final Color badgeColor;
-    if (daysLeft < 3) {
-      badgeColor = Colors.red;
-    } else if (daysLeft <= 7) {
-      badgeColor = Colors.amber;
-    } else {
-      badgeColor = Colors.green;
-    }
+  // Widget _buildDaysLeftBadge(ColorScheme colorScheme) {
+  //   final due = widget.todo.todoCompletedTime!;
+  //   final today = DateTime.now();
+  //   final daysLeft = due
+  //       .difference(DateTime(today.year, today.month, today.day))
+  //       .inDays;
 
-    final String label;
-    if (daysLeft < 0) {
-      label = '${daysLeft.abs()} days overdue';
-    } else if (daysLeft == 0) {
-      label = 'Due today!';
-    } else if (daysLeft == 1) {
-      label = '1 day left';
-    } else {
-      label = '$daysLeft days left to due date';
-    }
+  //   final Color badgeColor;
+  //   if (daysLeft < 3) {
+  //     badgeColor = Colors.red;
+  //   } else if (daysLeft <= 7) {
+  //     badgeColor = Colors.amber;
+  //   } else {
+  //     badgeColor = Colors.green;
+  //   }
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Align(
-        alignment: Alignment.bottomLeft,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: badgeColor.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(
-              color: badgeColor.withValues(alpha: 0.7),
-              width: AppConstants.borderWidthThin,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: ResponsiveUtils.getResponsiveFontSize(context, 11),
-              fontWeight: FontWeight.w600,
-              color: badgeColor,
-            ),
-          ),
-        ),
-      ),
-    );
+  //   final String label;
+  //   if (daysLeft < 0) {
+  //     label = '${daysLeft.abs()} days overdue';
+  //   } else if (daysLeft == 0) {
+  //     label = 'Due today!';
+  //   } else if (daysLeft == 1) {
+  //     label = '1 day left';
+  //   } else {
+  //     label = '$daysLeft days left to due date';
+  //   }
+
+  //   return Padding(
+  //     padding: const EdgeInsets.only(top: 6),
+  //     child: Align(
+  //       alignment: Alignment.bottomLeft,
+  //       child: Container(
+  //         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  //         decoration: BoxDecoration(
+  //           color: badgeColor.withValues(alpha: 0.08),
+  //           borderRadius: BorderRadius.circular(7),
+  //           border: Border.all(
+  //             color: badgeColor.withValues(alpha: 0.7),
+  //             width: AppConstants.borderWidthThin,
+  //           ),
+  //         ),
+  //         child: Text(
+  //           label,
+  //           style: TextStyle(
+  //             fontSize: ResponsiveUtils.getResponsiveFontSize(context, 11),
+  //             fontWeight: FontWeight.w600,
+  //             color: badgeColor,
+  //           ),
+  //         ),
+  //       ),
+  //     ),
+  //   );
+  // }
+
+
+
+  // Replace _buildDaysLeftBadge with this:
+Widget _buildDaysLeftBadge(ColorScheme colorScheme) {
+  final due = widget.todo.todoCompletedTime!;
+  final today = DateTime.now();
+  final daysLeft = due
+      .difference(DateTime(today.year, today.month, today.day))
+      .inDays;
+
+  final Color badgeColor;
+  if (daysLeft < 3) {
+    badgeColor = Colors.red;
+  } else if (daysLeft <= 7) {
+    badgeColor = Colors.amber;
+  } else {
+    badgeColor = Colors.green;
   }
+
+  return Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Align(
+      alignment: Alignment.bottomLeft,
+      child: _AnimatedDaysLeftBadge(
+        daysLeft: daysLeft,
+        badgeColor: badgeColor,
+      ),
+    ),
+  );
+}
 
   Widget _buildAdditionalInfo(ColorScheme colorScheme) {
     return Padding(
@@ -1149,6 +1182,110 @@ class _StatusChangeDialogState extends State<_StatusChangeDialog>
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  
+}
+
+// Add this new widget at the bottom of the file, alongside _TagsChip etc:
+class _AnimatedDaysLeftBadge extends StatefulWidget {
+  const _AnimatedDaysLeftBadge({
+    required this.daysLeft,
+    required this.badgeColor,
+  });
+
+  final int daysLeft;
+  final Color badgeColor;
+
+  @override
+  State<_AnimatedDaysLeftBadge> createState() => _AnimatedDaysLeftBadgeState();
+}
+
+class _AnimatedDaysLeftBadgeState extends State<_AnimatedDaysLeftBadge>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<int> _countAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+
+    // Counts up from 0 to the target, or down (overdue counts up from 0 to abs)
+    _countAnimation = IntTween(
+      begin: 0,
+      end: widget.daysLeft.abs(),
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+    _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedDaysLeftBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.daysLeft != widget.daysLeft) {
+      _countAnimation = IntTween(
+        begin: 0,
+        end: widget.daysLeft.abs(),
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _buildLabel(int animatedValue) {
+    if (widget.daysLeft < 0) return '$animatedValue days overdue';
+    if (widget.daysLeft == 0) return 'Due today!';
+    if (widget.daysLeft == 1) return '1 day left';
+    return '$animatedValue days left to due date';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _countAnimation,
+      builder: (context, _) {
+        // For "Due today" there's no number to animate, just fade it in
+        if (widget.daysLeft == 0) {
+          return FadeTransition(
+            opacity: _controller,
+            child: _buildChip('Due today!'),
+          );
+        }
+
+        return _buildChip(_buildLabel(_countAnimation.value));
+      },
+    );
+  }
+
+  Widget _buildChip(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: widget.badgeColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: widget.badgeColor.withValues(alpha: 0.7),
+          width: AppConstants.borderWidthThin,
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: ResponsiveUtils.getResponsiveFontSize(context, 11),
+          fontWeight: FontWeight.w600,
+          color: widget.badgeColor,
         ),
       ),
     );

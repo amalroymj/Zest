@@ -42,6 +42,7 @@ class _TodosListState extends State<TodosList>
     with AutomaticKeepAliveClientMixin {
   late final TodoController _todoController = Get.find<TodoController>();
   late Map<int, double> _randomScores;
+  int _refreshKey = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -76,15 +77,21 @@ class _TodosListState extends State<TodosList>
         return _buildEmptyState(context, isMobile, topPadding);
       }
 
-      return CustomScrollView(
-        slivers: [
-          SliverOverlapInjector(
-            handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-          ),
-          _buildReorderableList(todos),
-          const SliverToBoxAdapter(child: SizedBox(height: 80)),
-        ],
-      );
+      return RefreshIndicator(
+  onRefresh: () async {
+  await _todoController.refreshTodos();
+  setState(() => _refreshKey++);
+},
+  child: CustomScrollView(
+    slivers: [
+      SliverOverlapInjector(
+        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+      ),
+      _buildReorderableList(todos),
+      const SliverToBoxAdapter(child: SizedBox(height: 80)),
+    ],
+  ),
+);
     });
   }
 
@@ -303,7 +310,7 @@ class _TodosListState extends State<TodosList>
     final completedTodos = _todoController.completedAllTodosTodo(todo);
 
     return TodoCard(
-      key: ValueKey(todo.id),
+      key: ValueKey('${todo.id}_$_refreshKey'),
       todo: todo,
       allTodos: widget.allTodos,
       calendar: widget.calendar,
